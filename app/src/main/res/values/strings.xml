@@ -1,0 +1,59 @@
+<resources>
+    <string name="app_name">VGL PHYCHO PANNEL</string>
+    <string name="brand_vgl">VGL</string>
+    <string name="brand_subtitle">PHYCHO PANNEL</string>
+    <string name="brand_tagline">INDEPENDENT OFFLINE COMPANION DEMO</string>
+
+    <string name="splash_initializing">INITIALIZING NATIVE DEMO ENGINE</string>
+    <string name="splash_status_core">LOADING CORE MODULES...</string>
+    <string name="splash_status_perms">AUDITING LOCAL PERMISSIONS...</string>
+    <string name="splash_status_ready">DEMO SHELL READY</string>
+
+    <string name="login_title">LOCAL DEMO LOGIN</string>
+    <string name="login_disclaimer">LOCAL DEMO LOGIN ONLY — NOT VERIFIED IDENTITY AUTHENTICATION. Stored strictly on this device with zero cloud or Firebase sync.</string>
+    <string name="login_name_label">OPERATOR NAME</string>
+    <string name="login_name_hint">Enter your display name</string>
+    <string name="login_mobile_label">MOBILE NUMBER</string>
+    <string name="login_mobile_hint">10-digit demo number</string>
+    <string name="login_button">ENTER PANEL</string>
+    <string name="login_error_name">Enter a valid name (at least 2 characters).</string>
+    <string name="login_error_mobile">Enter a valid mobile number (10 to 13 digits).</string>
+
+    <string name="dashboard_toggle_on">ACTIVE</string>
+    <string name="dashboard_toggle_off">STANDBY</string>
+    <string name="dashboard_toggle_hint_off">Grant required permissions, then tap ON to launch the full-screen Contact Activity.</string>
+    <string name="dashboard_toggle_hint_missing">Toggle locked OFF — missing required permissions.</string>
+    <string name="dashboard_missing_dialog_title">REQUIRED PERMISSIONS MISSING</string>
+    <string name="dashboard_missing_dialog_body">To activate the main toggle and open the full-screen Contact Activity, please grant the required Android permissions below.</string>
+    <string name="dashboard_open_settings">OPEN SETTINGS</string>
+    <string name="dashboard_open_perm_center">PERMISSION CENTER</string>
+    <string name="dashboard_dismiss">CLOSE</string>
+
+    <string name="nav_dashboard">PANEL</string>
+    <string name="nav_permissions">PERMS</string>
+    <string name="nav_engine">ENGINE</string>
+    <string name="nav_logs">LOGS</string>
+    <string name="nav_more">SYSTEM</string>
+
+    <string name="section_permissions">PERMISSION CENTER</string>
+    <string name="section_engine">NATIVE ENGINE MANAGER</string>
+    <string name="section_config">LOCAL CONFIGURATION</string>
+    <string name="section_logs">TERMINAL LOGS</string>
+    <string name="section_settings">SETTINGS</string>
+    <string name="section_about">ABOUT</string>
+
+    <string name="contact_screen_title">VGL PHYCHO PANNEL CONTACT</string>
+    <string name="contact_headline_line1">PLEASE CONTACT</string>
+    <string name="contact_headline_line2">TO THIS EMAIL</string>
+    <string name="contact_email_placeholder">[USER WILL ADD EMAIL HERE]</string>
+    <string name="contact_brand_footer">VGL PHYCHO PANNEL</string>
+    <string name="contact_return_button">RETURN TO DASHBOARD (RESET OFF)</string>
+    <string name="contact_notice">Pressing Back or Return resets the Dashboard main toggle to OFF.</string>
+
+    <string name="cd_vgl_logo">VGL PHYCHO PANNEL emblem</string>
+    <string name="cd_main_toggle">Main activation toggle</string>
+    <string name="cd_back_button">Navigate back</string>
+    <string name="cd_refresh_permissions">Recheck Android permissions</string>
+    <string name="cd_clear_logs">Clear terminal logs</string>
+    <string name="cd_copy_email">Copy contact email placeholder</string>
+</resources>
