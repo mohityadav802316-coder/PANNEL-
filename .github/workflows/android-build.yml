@@ -31,90 +31,262 @@ concurrency:
   group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  APP_MODULE: ":app"
+  DEBUG_APK_DIR: "app/build/outputs/apk/debug"
+  RELEASE_APK_DIR: "app/build/outputs/apk/release"
+  LOG_DIR: "build-logs"
+  ASSET_DIR: "release-assets"
+  COMPILE_SDK_PACKAGE: "platforms;android-37.0"
+  BUILD_TOOLS_PACKAGE: "build-tools;37.0.0"
+  REQUIRED_CMAKE_VERSION: "3.22.1"
+
 jobs:
-  build-apk:
-    name: Build Debug & Release APKs
+  build-debug:
+    name: Build Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+
+      - name: Prepare Logs & Verify Project Root
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR" "$ASSET_DIR"
+          {
+            echo "=== Workspace Directory ==="
+            pwd
+            ls -la
+            echo "=== Checking Required Gradle Root Files ==="
+            for f in settings.gradle.kts build.gradle.kts gradle.properties gradlew gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties app/build.gradle.kts; do
+              if [ -f "$f" ]; then
+                echo "OK: $f"
+              else
+                echo "MISSING: $f"
+                exit 1
+              fi
+            done
+          } 2>&1 | tee "$LOG_DIR/01-project-check.log"
+          chmod +x ./gradlew
+          sed -i 's/\r$//' ./gradlew
 
       - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: "21"
           distribution: "temurin"
 
-      - name: Setup Gradle Cache
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Components (API 37 & Build Tools)
+      - name: Install Android SDK Components & Verify NDK/CMake
         run: |
           set -o pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
-            || sdkmanager "platform-tools" "build-tools;37.0.0" "platforms;android-37"
-          # Ensure CMake 3.22.1 is available if the runner already ships an NDK
-          if [ -d "$ANDROID_HOME/ndk" ] && [ -n "$(ls -A "$ANDROID_HOME/ndk" 2>/dev/null)" ]; then
-            echo "NDK detected — ensuring CMake 3.22.1 is installed for libvgl_engine.so"
-            sdkmanager "cmake;3.22.1" || true
-          else
-            echo "No NDK pre-installed; app will build cleanly with the Kotlin fallback engine."
-          fi
+          {
+            echo "=== Java Version ==="
+            java -version
+            echo "=== ANDROID_HOME / ANDROID_SDK_ROOT ==="
+            echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
+            echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+            SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
+              echo "ERROR: Android SDK directory not found!"
+              exit 1
+            fi
+            echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+            echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Make gradlew executable & prepare build logs
-        run: |
-          chmod +x ./gradlew
-          mkdir -p build-logs release-assets
+            echo "=== Accepting SDK Licenses ==="
+            { yes || true; } | sdkmanager --licenses > /dev/null 2>&1 || true
 
-      - name: Create temporary Debug Keystore (never committed)
+            echo "=== Installing Required SDK Packages ==="
+            sdkmanager --install "platform-tools" "$BUILD_TOOLS_PACKAGE" "$COMPILE_SDK_PACKAGE" \
+              || sdkmanager --install "platform-tools" "$BUILD_TOOLS_PACKAGE" "platforms;android-37" \
+              || sdkmanager --install --channel=1 "platform-tools" "$BUILD_TOOLS_PACKAGE" "$COMPILE_SDK_PACKAGE"
+
+            echo "=== Checking NDK & CMake for Native Engine (libvgl_engine.so) ==="
+            if [ -d "$SDK_DIR/ndk" ] && [ -n "$(ls -A "$SDK_DIR/ndk" 2>/dev/null)" ]; then
+              echo "NDK found: $(ls -1 "$SDK_DIR/ndk")"
+              if [ ! -d "$SDK_DIR/cmake/$REQUIRED_CMAKE_VERSION" ]; then
+                echo "Installing CMake $REQUIRED_CMAKE_VERSION required by app/build.gradle.kts..."
+                sdkmanager --install "cmake;$REQUIRED_CMAKE_VERSION"
+              else
+                echo "CMake $REQUIRED_CMAKE_VERSION already installed."
+              fi
+            else
+              echo "No NDK installed; app will compile cleanly using its Kotlin fallback engine."
+            fi
+
+            echo "=== Installed SDK Packages ==="
+            ls -1 "$SDK_DIR/platforms" 2>/dev/null || true
+            ls -1 "$SDK_DIR/build-tools" 2>/dev/null || true
+            ls -1 "$SDK_DIR/cmake" 2>/dev/null || true
+          } 2>&1 | tee "$LOG_DIR/02-sdk-setup.log"
+
+      - name: Generate Temporary Debug Keystore (No Secret Required)
         run: |
-          if [ ! -f "./debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore ./debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          {
+            if [ ! -f "./debug.keystore" ]; then
+              keytool -genkeypair \
+                -keystore ./debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Temporary debug.keystore generated for CI debugConfig signing."
+            else
+              echo "Existing debug.keystore found."
+            fi
+          } 2>&1 | tee "$LOG_DIR/03-debug-keystore.log"
 
       - name: Build Debug APK
         id: build_debug
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee build-logs/debug-build.log
-          DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          if [ -z "$DEBUG_APK" ]; then
-            echo "::error::Debug APK was not generated!"
+          ./gradlew "${APP_MODULE}:assembleDebug" --stacktrace --no-daemon --warning-mode=summary \
+            2>&1 | tee "$LOG_DIR/04-debug-build.log"
+
+          echo "=== Verifying Actual APK Output ===" | tee -a "$LOG_DIR/04-debug-build.log"
+          ls -la "$DEBUG_APK_DIR" 2>&1 | tee -a "$LOG_DIR/04-debug-build.log"
+
+          DEBUG_APK="$(find "$DEBUG_APK_DIR" -maxdepth 2 -type f -name "*.apk" | head -n 1)"
+          if [ -z "$DEBUG_APK" ] || [ ! -f "$DEBUG_APK" ]; then
+            echo "::error::No Debug APK found in $DEBUG_APK_DIR"
             exit 1
           fi
-          cp "$DEBUG_APK" release-assets/VGL-PHYCHO-PANNEL-debug.apk
-          echo "debug_apk=release-assets/VGL-PHYCHO-PANNEL-debug.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Check Release Signing Secrets
+          cp "$DEBUG_APK" "$ASSET_DIR/VGL-PHYCHO-PANNEL-debug.apk"
+          SIZE="$(du -h "$DEBUG_APK" | cut -f1)"
+          SHA="$(sha256sum "$DEBUG_APK" | cut -d' ' -f1)"
+          echo "apk_path=$DEBUG_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "apk_sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "SUCCESS: $DEBUG_APK ($SIZE)" | tee -a "$LOG_DIR/04-debug-build.log"
+
+      - name: Cleanup Temporary Debug Keystore
+        if: always()
+        run: rm -f ./debug.keystore
+
+      - name: Upload Debug APK Artifact
+        if: steps.build_debug.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: VGL-PHYCHO-PANNEL-debug-apk
+          path: |
+            release-assets/VGL-PHYCHO-PANNEL-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Debug Build Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-build-error-logs
+          path: build-logs/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Write Debug Build Summary
+        if: always()
+        run: |
+          {
+            echo "## Debug APK Build Summary"
+            echo ""
+            if [ "${{ steps.build_debug.outcome }}" = "success" ]; then
+              echo "- **Status**: Built successfully"
+              echo "- **Output Path**: \`${{ steps.build_debug.outputs.apk_path }}\`"
+              echo "- **Artifact**: \`VGL-PHYCHO-PANNEL-debug-apk\`"
+              echo "- **Size**: \`${{ steps.build_debug.outputs.apk_size }}\`"
+              echo "- **SHA-256**: \`${{ steps.build_debug.outputs.apk_sha }}\`"
+            else
+              echo "- **Status**: Failed — see \`debug-build-error-logs\` artifact or log tail below."
+              echo ""
+              echo "### Error Log Tail"
+              echo '```text'
+              tail -n 60 "$LOG_DIR"/*.log 2>/dev/null || echo "No log output captured."
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-release:
+    name: Build Signed Release APK (Optional)
+    needs: build-debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    outputs:
+      release_built: ${{ steps.build_release.outcome == 'success' }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Prepare Logs & Check Release Signing Secrets
         id: release_secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+          mkdir -p "$LOG_DIR" "$ASSET_DIR"
+          MISSING=""
+          [ -z "$KEYSTORE_BASE64" ] && MISSING="$MISSING KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && MISSING="$MISSING STORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && MISSING="$MISSING KEY_PASSWORD"
+
+          if [ -z "$MISSING" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets detected — building signed Release APK."
+            echo "All release signing secrets are configured." | tee "$LOG_DIR/release-check.log"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Skipping signed Release APK; Debug APK is still built and uploaded."
+            echo "missing_secrets=$MISSING" >> "$GITHUB_OUTPUT"
+            echo "Skipping Signed Release APK. Missing GitHub Secrets:$MISSING" | tee "$LOG_DIR/release-check.log"
+            echo "::notice::Signed Release APK skipped — missing secrets:$MISSING"
           fi
+
+      - name: Set up JDK 21 (Temurin)
+        if: steps.release_secrets.outputs.configured == 'true'
+        uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Gradle
+        if: steps.release_secrets.outputs.configured == 'true'
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+
+      - name: Set up Android SDK
+        if: steps.release_secrets.outputs.configured == 'true'
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK Components
+        if: steps.release_secrets.outputs.configured == 'true'
+        run: |
+          set -o pipefail
+          {
+            SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+            echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+            { yes || true; } | sdkmanager --licenses > /dev/null 2>&1 || true
+            sdkmanager --install "platform-tools" "$BUILD_TOOLS_PACKAGE" "$COMPILE_SDK_PACKAGE" \
+              || sdkmanager --install "platform-tools" "$BUILD_TOOLS_PACKAGE" "platforms;android-37" \
+              || sdkmanager --install --channel=1 "platform-tools" "$BUILD_TOOLS_PACKAGE" "$COMPILE_SDK_PACKAGE"
+            if [ -d "$SDK_DIR/ndk" ] && [ -n "$(ls -A "$SDK_DIR/ndk" 2>/dev/null)" ] && [ ! -d "$SDK_DIR/cmake/$REQUIRED_CMAKE_VERSION" ]; then
+              sdkmanager --install "cmake;$REQUIRED_CMAKE_VERSION"
+            fi
+          } 2>&1 | tee "$LOG_DIR/release-sdk-setup.log"
 
       - name: Build Signed Release APK
         id: build_release
@@ -125,75 +297,94 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
+          chmod +x ./gradlew
+          sed -i 's/\r$//' ./gradlew
           KEYSTORE_FILE="$RUNNER_TEMP/my-upload-key.jks"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
           export KEYSTORE_PATH="$KEYSTORE_FILE"
-          ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee build-logs/release-build.log
-          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -n 1)
-          if [ -z "$RELEASE_APK" ]; then
-            echo "::error::Signed Release APK was not generated!"
+
+          ./gradlew "${APP_MODULE}:assembleRelease" --stacktrace --no-daemon --warning-mode=summary \
+            2>&1 | tee "$LOG_DIR/release-build.log"
+
+          RELEASE_APK="$(find "$RELEASE_APK_DIR" -maxdepth 2 -type f -name "*.apk" ! -name "*unsigned*" | head -n 1)"
+          if [ -z "$RELEASE_APK" ] || [ ! -f "$RELEASE_APK" ]; then
+            echo "::error::No Signed Release APK found in $RELEASE_APK_DIR"
             exit 1
           fi
-          cp "$RELEASE_APK" release-assets/VGL-PHYCHO-PANNEL-release.apk
-          echo "release_apk=release-assets/VGL-PHYCHO-PANNEL-release.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Cleanup Temporary Keystores
+          cp "$RELEASE_APK" "$ASSET_DIR/VGL-PHYCHO-PANNEL-release.apk"
+          SIZE="$(du -h "$RELEASE_APK" | cut -f1)"
+          SHA="$(sha256sum "$RELEASE_APK" | cut -d' ' -f1)"
+          echo "apk_path=$RELEASE_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "apk_sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Cleanup Temporary Release Keystore
         if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/my-upload-key.jks" ./debug.keystore
-
-      - name: Generate Build Summary
-        if: always()
-        run: |
-          {
-            echo "## VGL PHYCHO PANNEL — APK Build Summary"
-            echo ""
-            if [ -f "release-assets/VGL-PHYCHO-PANNEL-debug.apk" ]; then
-              SIZE=$(du -h release-assets/VGL-PHYCHO-PANNEL-debug.apk | cut -f1)
-              SHA=$(sha256sum release-assets/VGL-PHYCHO-PANNEL-debug.apk | cut -d' ' -f1)
-              echo "- **Debug APK**: Ready (\`$SIZE\`) — SHA-256: \`$SHA\`"
-            else
-              echo "- **Debug APK**: Not built / failed"
-            fi
-            if [ -f "release-assets/VGL-PHYCHO-PANNEL-release.apk" ]; then
-              SIZE=$(du -h release-assets/VGL-PHYCHO-PANNEL-release.apk | cut -f1)
-              SHA=$(sha256sum release-assets/VGL-PHYCHO-PANNEL-release.apk | cut -d' ' -f1)
-              echo "- **Signed Release APK**: Ready (\`$SIZE\`) — SHA-256: \`$SHA\`"
-            else
-              echo "- **Signed Release APK**: Skipped (configure \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, \`KEY_PASSWORD\` in Repository Secrets to enable)"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload Debug APK Artifact
-        if: steps.build_debug.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: VGL-PHYCHO-PANNEL-debug-apk
-          path: release-assets/VGL-PHYCHO-PANNEL-debug.apk
-          retention-days: 30
-          if-no-files-found: error
+        run: rm -f "$RUNNER_TEMP/my-upload-key.jks"
 
       - name: Upload Signed Release APK Artifact
         if: steps.build_release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VGL-PHYCHO-PANNEL-release-apk
-          path: release-assets/VGL-PHYCHO-PANNEL-release.apk
+          path: |
+            release-assets/VGL-PHYCHO-PANNEL-release.apk
           retention-days: 90
           if-no-files-found: error
 
-      - name: Upload Build Error Logs on Failure
+      - name: Upload Release Error Logs on Failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: android-build-error-logs
+          name: release-build-error-logs
           path: build-logs/
           retention-days: 14
           if-no-files-found: warn
 
+      - name: Write Release Build Summary
+        if: always()
+        run: |
+          {
+            echo "## Signed Release APK Summary"
+            echo ""
+            if [ "${{ steps.release_secrets.outputs.configured }}" != "true" ]; then
+              echo "- **Status**: Skipped (Debug APK is already built and independent)"
+              echo "- **Missing GitHub Secrets**: \`${{ steps.release_secrets.outputs.missing_secrets }}\`"
+            elif [ "${{ steps.build_release.outcome }}" = "success" ]; then
+              echo "- **Status**: Built & Signed successfully"
+              echo "- **Output Path**: \`${{ steps.build_release.outputs.apk_path }}\`"
+              echo "- **Artifact**: \`VGL-PHYCHO-PANNEL-release-apk\`"
+              echo "- **Size**: \`${{ steps.build_release.outputs.apk_size }}\`"
+              echo "- **SHA-256**: \`${{ steps.build_release.outputs.apk_sha }}\`"
+            else
+              echo "- **Status**: Failed — see \`release-build-error-logs\` artifact."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-debug, build-release]
+    if: always() && needs.build-debug.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true))
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Debug APK Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: VGL-PHYCHO-PANNEL-debug-apk
+          path: release-assets
+
+      - name: Download Signed Release APK Artifact (if built)
+        if: needs.build-release.outputs.release_built == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: VGL-PHYCHO-PANNEL-release-apk
+          path: release-assets
+
       - name: Determine Release Tag
         id: release_tag
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
@@ -202,15 +393,14 @@ jobs:
             echo "tag=${TAG:-v1.0.0}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish GitHub Release with APK Assets
-        if: steps.release_tag.outputs.tag != ''
-        uses: softprops/action-gh-release@v2
+      - name: Publish Release Assets
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release_tag.outputs.tag }}
           name: VGL PHYCHO PANNEL ${{ steps.release_tag.outputs.tag }}
           generate_release_notes: true
           draft: false
-          prerelease: ${{ steps.release_secrets.outputs.configured != 'true' }}
+          prerelease: ${{ needs.build-release.outputs.release_built != 'true' }}
           files: |
             release-assets/*.apk
         env:
