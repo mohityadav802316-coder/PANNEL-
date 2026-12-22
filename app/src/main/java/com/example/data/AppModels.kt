@@ -3,7 +3,77 @@ package com.example.data
 enum class AppRoute {
     SPLASH,
     LOGIN,
+    GAME_SELECTION,
+    LOADING_GAME,
+    FEATURE_SELECTION,
+    LOADING_FEATURE,
     MAIN
+}
+
+enum class GameOption(
+    val id: String,
+    val displayName: String,
+    val badge: String,
+    val subtitle: String,
+) {
+    FREE_FIRE_INDIA(
+        id = "ff_india",
+        displayName = "Free Fire India",
+        badge = "INDIA EDITION",
+        subtitle = "Visual UI Simulation Profile",
+    ),
+    FREE_FIRE_MAX(
+        id = "ff_max",
+        displayName = "Free Fire MAX",
+        badge = "MAX EDITION",
+        subtitle = "High-Contrast HUD Simulation",
+    );
+
+    companion object {
+        fun fromId(id: String?): GameOption? = entries.firstOrNull { it.id == id }
+    }
+}
+
+enum class DemoFeatureOption(
+    val id: String,
+    val title: String,
+    val description: String,
+    val badge: String,
+) {
+    AUTO_AIM(
+        id = "auto_aim",
+        title = "Auto Aim",
+        description = "Aim Visual Simulation",
+        badge = "RETICLE UI",
+    ),
+    HEADSHOT_EFFECT(
+        id = "headshot_effect",
+        title = "Headshot Effect",
+        description = "Visual Effect Simulation",
+        badge = "FX OVERLAY",
+    ),
+    ESP_VISUAL(
+        id = "esp_visual",
+        title = "ESP Visual",
+        description = "Radar Interface Simulation",
+        badge = "RADAR HUD",
+    ),
+    FLOATING_PANEL(
+        id = "floating_panel",
+        title = "Floating Panel",
+        description = "Floating UI Demonstration",
+        badge = "PANEL UI",
+    ),
+    PERFORMANCE_MODE(
+        id = "performance_mode",
+        title = "Performance Mode",
+        description = "Performance Dashboard Simulation",
+        badge = "TELEMETRY",
+    );
+
+    companion object {
+        fun fromId(id: String?): DemoFeatureOption? = entries.firstOrNull { it.id == id }
+    }
 }
 
 enum class DashboardTab(val label: String) {
@@ -45,7 +115,7 @@ data class EngineFeature(
 
 data class EngineStatus(
     val stateLabel: String = "UNINITIALIZED",
-    val version: String = "2.4.0-offline",
+    val version: String = "2.4.0-100%-trusted",
     val architecture: String = "unknown",
     val runtimeBackend: String = "INITIALIZING",
     val isNativeSoLoaded: Boolean = false,

@@ -93,7 +93,7 @@ object PermissionChecker {
                 kind = PermissionKind.ACCESSIBILITY_OPTIONAL,
                 title = "Accessibility Service",
                 apiName = "BIND_ACCESSIBILITY_SERVICE (Not Declared)",
-                description = "Disclosed as NOT required. This demo intentionally does NOT declare or request an Accessibility Service and never interacts with other apps or games.",
+                description = "Disclosed as NOT required. This 100% TRUSTED app intentionally does NOT declare or request an Accessibility Service and never interacts with other apps or games.",
                 isRequired = false,
                 status = PermissionStatusType.NOT_REQUIRED,
                 statusDetail = if (a11yEnabled) "External flag detected" else "Disabled by design (Policy Compliant)",
@@ -101,12 +101,12 @@ object PermissionChecker {
             ),
             PermissionItem(
                 kind = PermissionKind.OFFLINE_ISOLATION_AUDIT,
-                title = "Offline Isolation Check",
+                title = "100% TRUSTED Isolation Check",
                 apiName = "NO INTERNET PERMISSION",
                 description = "Verifies at runtime that android.permission.INTERNET is absent from this APK manifest.",
                 isRequired = false,
                 status = if (offlineIsolated) PermissionStatusType.VERIFIED else PermissionStatusType.MISSING,
-                statusDetail = if (offlineIsolated) "Confirmed — 100% offline APK manifest" else "INTERNET permission detected",
+                statusDetail = if (offlineIsolated) "Confirmed — 100% TRUSTED APK manifest" else "INTERNET permission detected",
                 actionLabel = "APP INFO",
             ),
         )

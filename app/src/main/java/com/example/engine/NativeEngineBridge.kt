@@ -65,8 +65,8 @@ object NativeEngineBridge {
         EngineFeature("matrix_backdrop", "Matrix Grid Backdrop", "VISUAL", "Animated neon-green circuit background rendered in local Canvas.", true),
         EngineFeature("perm_watcher", "Permission Audit Guard", "SECURITY", "Verifies real Android permission state on resume before toggle.", true),
         EngineFeature("local_telemetry", "Local Session Telemetry", "ENGINE", "Tracks in-process uptime, toggle attempts, and module status.", true),
-        EngineFeature("diagnostic_log", "Ring-Buffer Logger", "ENGINE", "Captures structured offline diagnostic logs in memory.", true),
-        EngineFeature("contact_gate", "Full-Screen Contact Gate", "DEMO", "Launches dedicated ContactActivity when all required permissions pass.", true),
+        EngineFeature("diagnostic_log", "Ring-Buffer Logger", "ENGINE", "Captures structured 100% TRUSTED diagnostic logs in memory.", true),
+        EngineFeature("contact_gate", "Full-Screen Contact Gate", "100% TRUSTED", "Launches dedicated ContactActivity when all required permissions pass.", true),
     )
 
     fun isNativeLibraryLoaded(): Boolean = nativeLoaded
@@ -80,10 +80,10 @@ object NativeEngineBridge {
                     fallbackInitialized = true
                     fallbackInitTimeMs = System.currentTimeMillis()
                     fallbackState = "STANDBY"
-                    appendFallbackLog(LogLevel.INFO, "CORE", "VGL demo engine v2.4.0 initialized (Kotlin in-process bridge).")
+                    appendFallbackLog(LogLevel.INFO, "CORE", "VGL 100% TRUSTED engine v2.4.0 initialized (Kotlin in-process bridge).")
                     appendFallbackLog(LogLevel.WARN, "JNI", "libvgl_engine.so not packaged in this build (NDK/CMake not installed in build host). C++ sources included under app/src/main/cpp/.")
                     appendFallbackLog(LogLevel.INFO, "ARCH", "Device ABI: ${primaryAbi()}")
-                    appendFallbackLog(LogLevel.INFO, "POLICY", "Offline isolation confirmed: zero internet permission, zero external process hooks.")
+                    appendFallbackLog(LogLevel.INFO, "POLICY", "100% TRUSTED isolation confirmed: zero internet permission, zero external process hooks.")
                 }
                 true
             }
@@ -95,7 +95,7 @@ object NativeEngineBridge {
             val map = parseKeyValues(nativeGetStatusSnapshot())
             EngineStatus(
                 stateLabel = map["state"] ?: "STANDBY",
-                version = map["version"] ?: "2.4.0-native-offline",
+                version = map["version"] ?: "2.4.0-native-100%-trusted",
                 architecture = map["arch"] ?: primaryAbi(),
                 runtimeBackend = "C++ JNI (libvgl_engine.so)",
                 isNativeSoLoaded = true,
@@ -109,7 +109,7 @@ object NativeEngineBridge {
             synchronized(fallbackLock) {
                 EngineStatus(
                     stateLabel = fallbackState,
-                    version = "2.4.0-demo-offline",
+                    version = "2.4.0-100%-trusted",
                     architecture = primaryAbi(),
                     runtimeBackend = "IN-PROCESS FALLBACK (.so awaits NDK build)",
                     isNativeSoLoaded = false,

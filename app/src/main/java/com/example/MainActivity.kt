@@ -44,6 +44,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,13 +62,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppRoute
 import com.example.data.DashboardTab
 import com.example.ui.CyberGridBackdrop
+import com.example.ui.FloatingContactInfoButton
+import com.example.ui.LiveChatConfig
+import com.example.ui.LiveChatOpenResult
 import com.example.ui.VglUiState
 import com.example.ui.VglViewModel
+import com.example.ui.WebsiteLiveChatPopup
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.EngineManagerScreen
+import com.example.ui.screens.FeatureSelectionScreen
+import com.example.ui.screens.GameSelectionScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.LogsScreen
 import com.example.ui.screens.PermissionCenterScreen
+import com.example.ui.screens.SimulationLoadingScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.theme.DarkGreenAccent
@@ -121,29 +132,136 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Handle Back navigation cleanly inside non-primary tabs/sub-screens
+                // Handle Back navigation cleanly inside non-primary tabs/sub-screens and simulation flow
                 val canHandleInternalBack = state.showMissingPermissionsDialog ||
+                    state.route == AppRoute.GAME_SELECTION ||
+                    state.route == AppRoute.LOADING_GAME ||
+                    state.route == AppRoute.FEATURE_SELECTION ||
+                    state.route == AppRoute.LOADING_FEATURE ||
                     (state.route == AppRoute.MAIN && state.activeTab != DashboardTab.PANEL)
                 BackHandler(enabled = canHandleInternalBack) {
                     viewModel.handleBackPressed()
                 }
 
-                when (state.route) {
-                    AppRoute.SPLASH -> SplashScreen(
-                        progress = state.splashProgress,
-                        statusText = state.splashStatus,
-                    )
-                    AppRoute.LOGIN -> LoginScreen(
-                        name = state.loginName,
-                        mobile = state.loginMobile,
-                        errorText = state.loginError,
-                        onNameChange = viewModel::onLoginNameChanged,
-                        onMobileChange = viewModel::onLoginMobileChanged,
-                        onSubmit = viewModel::submitLocalLogin,
-                    )
-                    AppRoute.MAIN -> MainDashboardShell(
-                        state = state,
-                        viewModel = viewModel,
+                var showLiveChatPopup by remember { mutableStateOf(false) }
+                var liveChatError by remember { mutableStateOf<String?>(null) }
+
+                // Ensure popup closes cleanly if user logs out back to Login/Splash
+                LaunchedEffect(state.route) {
+                    if (!LiveChatConfig.shouldShowButton(state.route)) {
+                        showLiveChatPopup = false
+                        liveChatError = null
+                    }
+                }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isWideScreen = maxWidth >= 680.dp
+
+                    when (state.route) {
+                        AppRoute.SPLASH -> SplashScreen(
+                            progress = state.splashProgress,
+                            statusText = state.splashStatus,
+                        )
+                        AppRoute.LOGIN -> LoginScreen(
+                            name = state.loginName,
+                            mobile = state.loginMobile,
+                            errorText = state.loginError,
+                            onNameChange = viewModel::onLoginNameChanged,
+                            onMobileChange = viewModel::onLoginMobileChanged,
+                            onSubmit = viewModel::submitLocalLogin,
+                        )
+                        AppRoute.GAME_SELECTION -> GameSelectionScreen(
+                            selectedGame = state.selectedGame,
+                            onSelectGame = viewModel::selectGame,
+                            onBack = viewModel::backToPermissionsFromFlow,
+                            onNext = viewModel::proceedFromGameSelection,
+                        )
+                        AppRoute.LOADING_GAME -> SimulationLoadingScreen(
+                            title = state.selectedGame?.displayName?.uppercase() ?: "PREPARING GAME",
+                            subtitle = "Preparing visual simulation profile",
+                            steps = listOf(
+                                "Connecting to Server...",
+                                "Checking Device Access...",
+                                "Initializing Demo Environment...",
+                                "Preparing Gaming Interface...",
+                            ),
+                            currentStepIndex = state.simLoadingStepIndex,
+                            currentStatus = state.simLoadingStatus,
+                            progress = state.simLoadingProgress,
+                            onCancelBack = viewModel::backToGameSelection,
+                        )
+                        AppRoute.FEATURE_SELECTION -> FeatureSelectionScreen(
+                            selectedGame = state.selectedGame,
+                            selectedFeature = state.selectedFeature,
+                            onSelectFeature = viewModel::selectFeature,
+                            onBack = viewModel::backToGameSelection,
+                            onNext = viewModel::proceedFromFeatureSelection,
+                            onOpenSettings = viewModel::backToPermissionsFromFlow,
+                        )
+                        AppRoute.LOADING_FEATURE -> SimulationLoadingScreen(
+                            title = state.selectedFeature?.title?.uppercase() ?: "PREPARING FEATURE",
+                            subtitle = "Offline visual simulation only",
+                            steps = listOf(
+                                "Loading ${state.selectedGame?.displayName ?: "Selected"} Profile...",
+                                "Loading ${state.selectedFeature?.title ?: "Selected"} Module...",
+                                "Preparing Demo Panel Interface...",
+                                "Finalizing Offline Configuration...",
+                            ),
+                            currentStepIndex = state.simLoadingStepIndex,
+                            currentStatus = state.simLoadingStatus,
+                            progress = state.simLoadingProgress,
+                            onCancelBack = viewModel::backToFeatureSelection,
+                        )
+                        AppRoute.MAIN -> MainDashboardShell(
+                            state = state,
+                            viewModel = viewModel,
+                        )
+                    }
+
+                    // Global Floating Contact Info button — hidden on Splash & Login, shown on every post-login screen
+                    if (LiveChatConfig.shouldShowButton(state.route)) {
+                        val hasBottomControls = state.route == AppRoute.GAME_SELECTION ||
+                            state.route == AppRoute.FEATURE_SELECTION ||
+                            (state.route == AppRoute.MAIN && !isWideScreen)
+                        val bottomOffset = if (hasBottomControls) 88.dp else 18.dp
+
+                        FloatingContactInfoButton(
+                            onClick = {
+                                liveChatError = null
+                                showLiveChatPopup = true
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(end = 14.dp, bottom = bottomOffset),
+                        )
+                    }
+                }
+
+                if (showLiveChatPopup) {
+                    WebsiteLiveChatPopup(
+                        errorMessage = liveChatError,
+                        onOpenChatClick = {
+                            when (LiveChatConfig.openExternalChat(this@MainActivity)) {
+                                LiveChatOpenResult.Opened -> {
+                                    liveChatError = null
+                                    showLiveChatPopup = false
+                                }
+                                LiveChatOpenResult.NoInternet -> {
+                                    liveChatError = "No internet connection available. Please connect and try again."
+                                }
+                                LiveChatOpenResult.NoBrowserFound -> {
+                                    liveChatError = "No external browser app found to open the Live Chat link."
+                                }
+                                LiveChatOpenResult.InvalidUrl -> {
+                                    liveChatError = "Blocked unexpected URL redirect."
+                                }
+                            }
+                        },
+                        onDismiss = {
+                            liveChatError = null
+                            showLiveChatPopup = false
+                        },
                     )
                 }
             }
@@ -290,22 +408,32 @@ private fun TabContentRouter(
     viewModel: VglViewModel,
 ) {
     when (state.activeTab) {
-        DashboardTab.PANEL -> DashboardScreen(
-            state = state,
-            onMainTogglePressed = viewModel::onMainTogglePressed,
-            onOpenTab = viewModel::selectTab,
-            onOpenSystemSection = viewModel::openSystemSection,
-            onDismissBanner = viewModel::dismissBanner,
-            onDismissMissingDialog = viewModel::dismissMissingPermissionsDialog,
-            onOpenSettingsForMissing = {
-                viewModel.dismissMissingPermissionsDialog()
-                viewModel.selectTab(DashboardTab.PERMISSIONS)
-            },
-        )
+        DashboardTab.PANEL -> {
+            if (!state.isFlowCompleted || state.selectedGame == null || state.selectedFeature == null) {
+                LaunchedEffect(state.isFlowCompleted, state.selectedGame, state.selectedFeature) {
+                    viewModel.openGameSelection()
+                }
+            } else {
+                DashboardScreen(
+                    state = state,
+                    onMainTogglePressed = viewModel::onMainTogglePressed,
+                    onOpenTab = viewModel::selectTab,
+                    onOpenSystemSection = viewModel::openSystemSection,
+                    onDismissBanner = viewModel::dismissBanner,
+                    onDismissMissingDialog = viewModel::dismissMissingPermissionsDialog,
+                    onOpenSettingsForMissing = {
+                        viewModel.dismissMissingPermissionsDialog()
+                        viewModel.selectTab(DashboardTab.PERMISSIONS)
+                    },
+                    onChangeSelection = viewModel::openGameSelection,
+                )
+            }
+        }
         DashboardTab.PERMISSIONS -> PermissionCenterScreen(
             permissions = state.permissions,
             missingCount = state.missingRequired.size,
             onRefresh = { viewModel.refreshPermissions(logAudit = true) },
+            onProceedToGameSelection = viewModel::openGameSelection,
         )
         DashboardTab.ENGINE -> EngineManagerScreen(
             status = state.engineStatus,

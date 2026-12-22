@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -53,8 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.DashboardTab
+import com.example.data.DemoFeatureOption
+import com.example.data.GameOption
 import com.example.data.PermissionItem
 import com.example.data.SystemSubSection
+import com.example.ui.FeatureMiniIconBadge
+import com.example.ui.GameAppIconBadge
 import com.example.ui.HackerToggleButton
 import com.example.ui.KeyValueTerminalRow
 import com.example.ui.NeonGlowCard
@@ -83,6 +88,7 @@ fun DashboardScreen(
     onDismissBanner: () -> Unit,
     onDismissMissingDialog: () -> Unit,
     onOpenSettingsForMissing: () -> Unit,
+    onChangeSelection: () -> Unit = {},
 ) {
     val allRequiredGranted = state.missingRequired.isEmpty()
 
@@ -113,13 +119,13 @@ fun DashboardScreen(
                             color = NeonGreen,
                         )
                         Text(
-                            text = "OP // ${state.session.name.ifBlank { "DEMO OPERATOR" }}",
+                            text = "OP // ${state.session.name.ifBlank { "100% TRUSTED OPERATOR" }}",
                             style = MaterialTheme.typography.labelSmall,
                             color = TerminalTextSecondary,
                         )
                     }
                     StatusPill(
-                        text = if (state.isMainToggleOn) "ACTIVE" else "OFFLINE DEMO",
+                        text = if (state.isMainToggleOn) "ACTIVE" else "100% TRUSTED",
                         color = if (state.isMainToggleOn) NeonGreenBright else NeonGreen,
                     )
                 }
@@ -218,6 +224,17 @@ fun DashboardScreen(
             }
         }
 
+        // Active Game & Feature UI Simulation Profile
+        item {
+            SelectedSimulationProfileCard(
+                selectedGame = state.selectedGame,
+                selectedFeature = state.selectedFeature,
+                isToggleOn = state.isMainToggleOn,
+                onChangeSelection = onChangeSelection,
+                modifier = Modifier.widthIn(max = 600.dp),
+            )
+        }
+
         // 2. Hero Command Center Banner
         item {
             Surface(
@@ -275,7 +292,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "INDEPENDENT OFFLINE COMPANION DEMO",
+                            text = "100% TRUSTED COMPANION",
                             style = MaterialTheme.typography.labelSmall,
                             color = NeonGreenBright,
                         )
@@ -315,7 +332,7 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             ) {
-                TerminalSectionHeader(title = "COMMAND MODULES", subtitle = "OFFLINE SUITE")
+                TerminalSectionHeader(title = "COMMAND MODULES", subtitle = "100% TRUSTED SUITE")
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -398,6 +415,178 @@ fun DashboardScreen(
             onDismiss = onDismissMissingDialog,
             onOpenSettings = onOpenSettingsForMissing,
         )
+    }
+}
+
+@Composable
+private fun SelectedSimulationProfileCard(
+    selectedGame: GameOption?,
+    selectedFeature: DemoFeatureOption?,
+    isToggleOn: Boolean,
+    onChangeSelection: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasSelection = selectedGame != null || selectedFeature != null
+    val statusText = when {
+        isToggleOn -> "DEMO ACTIVE"
+        hasSelection -> "DEMO OFF • READY"
+        else -> "UNSELECTED"
+    }
+    val statusColor = when {
+        isToggleOn -> NeonGreenBright
+        hasSelection -> NeonGreen
+        else -> StatusWarning
+    }
+
+    NeonGlowCard(
+        highlighted = hasSelection,
+        glowAccent = statusColor,
+        borderColor = statusColor.copy(alpha = 0.45f),
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                TerminalSectionHeader(
+                    title = "SIMULATION PROFILE",
+                    accentColor = statusColor,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            StatusPill(text = statusText, color = statusColor)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            // Game chip
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = VoidBlack.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, TerminalBorder),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(10.dp),
+                ) {
+                    GameAppIconBadge(
+                        game = selectedGame,
+                        size = 40.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GAME",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TerminalTextMuted,
+                        )
+                        Text(
+                            text = selectedGame?.displayName ?: "Not Selected",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selectedGame != null) TerminalTextPrimary else TerminalTextSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // Feature chip
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = VoidBlack.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, TerminalBorder),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(10.dp),
+                ) {
+                    if (selectedFeature != null) {
+                        FeatureMiniIconBadge(
+                            feature = selectedFeature,
+                            size = 40.dp,
+                        )
+                    } else {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(NeonGreenBright.copy(alpha = 0.14f)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = "No feature selected",
+                                tint = TerminalTextMuted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "FEATURE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TerminalTextMuted,
+                        )
+                        Text(
+                            text = selectedFeature?.title ?: "Not Selected",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selectedFeature != null) TerminalTextPrimary else TerminalTextSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectedFeature != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "${selectedFeature.description} • UI simulation only (does not modify any real game).",
+                style = MaterialTheme.typography.bodySmall,
+                color = TerminalTextSecondary,
+            )
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Select a Game & Feature profile for this UI simulation panel. No real game is modified.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TerminalTextSecondary,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onChangeSelection,
+            border = BorderStroke(1.dp, NeonGreen.copy(alpha = 0.65f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("dashboard_change_selection_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SwapHoriz,
+                contentDescription = null,
+                tint = NeonGreen,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (hasSelection) "CHANGE GAME / FEATURE" else "SELECT GAME & FEATURE",
+                style = MaterialTheme.typography.labelLarge,
+                color = NeonGreen,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

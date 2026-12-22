@@ -86,7 +86,7 @@ fun LogsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "In-memory offline ring-buffer log stream",
+                        text = "In-memory 100% TRUSTED ring-buffer log stream",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TerminalTextSecondary,
                     )

@@ -15,9 +15,9 @@ bool CoreEngine::initialize() {
     if (!initialized_) {
         stateManager_.markInitialized();
         initialized_ = true;
-        logger_.info("CORE", "VGL native demo engine v2.4.0 initialized (strictly in-process).");
+        logger_.info("CORE", "VGL native 100% TRUSTED engine v2.4.0 initialized (strictly in-process).");
         logger_.info("ARCH", std::string("ABI target: ") + getArchitecture());
-        logger_.info("POLICY", "Offline isolation confirmed: no network, no external process access.");
+        logger_.info("POLICY", "100% TRUSTED isolation confirmed: no network, no external process access.");
     } else {
         logger_.debug("CORE", "CoreEngine already initialized — returning cached handle.");
     }
@@ -29,7 +29,7 @@ bool CoreEngine::isInitialized() const {
 }
 
 std::string CoreEngine::getEngineVersion() const {
-    return "2.4.0-native-offline";
+    return "2.4.0-native-100%-trusted";
 }
 
 std::string CoreEngine::getArchitecture() const {

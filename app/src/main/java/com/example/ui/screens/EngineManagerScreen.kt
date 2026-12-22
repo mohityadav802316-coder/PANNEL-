@@ -139,7 +139,7 @@ fun EngineManagerScreen(
         item {
             Column(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                 TerminalSectionHeader(
-                    title = "INTERNAL DEMO MODULES",
+                    title = "INTERNAL 100% TRUSTED MODULES",
                     subtitle = "${features.count { it.enabled }}/${features.size} ON",
                 )
             }

@@ -82,6 +82,22 @@ class LocalPreferencesStore(context: Context) {
         prefs.edit().putString(KEY_CONTACT_EMAIL, value).apply()
     }
 
+    fun loadSelectedGame(): GameOption? {
+        return GameOption.fromId(prefs.getString(KEY_SELECTED_GAME, null))
+    }
+
+    fun saveSelectedGame(game: GameOption?) {
+        prefs.edit().putString(KEY_SELECTED_GAME, game?.id).apply()
+    }
+
+    fun loadSelectedFeature(): DemoFeatureOption? {
+        return DemoFeatureOption.fromId(prefs.getString(KEY_SELECTED_FEATURE, null))
+    }
+
+    fun saveSelectedFeature(feature: DemoFeatureOption?) {
+        prefs.edit().putString(KEY_SELECTED_FEATURE, feature?.id).apply()
+    }
+
     fun clearAllLocalData() {
         prefs.edit().clear().apply()
     }
@@ -99,6 +115,8 @@ class LocalPreferencesStore(context: Context) {
         private const val KEY_VERBOSE_LOGS = "cfg_verbose_logs"
         private const val KEY_AUTO_RECHECK_PERMS = "cfg_auto_recheck_perms"
         private const val KEY_CONTACT_EMAIL = "contact_email_display"
+        private const val KEY_SELECTED_GAME = "selected_game_id"
+        private const val KEY_SELECTED_FEATURE = "selected_feature_id"
         const val DEFAULT_EMAIL_PLACEHOLDER = "[USER WILL ADD EMAIL HERE]"
     }
 }

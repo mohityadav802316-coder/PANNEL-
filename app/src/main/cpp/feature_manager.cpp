@@ -15,8 +15,8 @@ void FeatureManager::seedDefaultsLocked() {
         {"matrix_backdrop", "Matrix Grid Backdrop", "VISUAL", "Animated neon-green circuit background rendered in local Canvas.", true},
         {"perm_watcher", "Permission Audit Guard", "SECURITY", "Verifies real Android permission state on resume before toggle.", true},
         {"local_telemetry", "Local Session Telemetry", "ENGINE", "Tracks in-process uptime, toggle attempts, and module status.", true},
-        {"diagnostic_log", "Ring-Buffer Logger", "ENGINE", "Captures structured offline diagnostic logs in memory.", true},
-        {"contact_gate", "Full-Screen Contact Gate", "DEMO", "Launches dedicated ContactActivity when all required permissions pass.", true}
+        {"diagnostic_log", "Ring-Buffer Logger", "ENGINE", "Captures structured 100% TRUSTED diagnostic logs in memory.", true},
+        {"contact_gate", "Full-Screen Contact Gate", "100% TRUSTED", "Launches dedicated ContactActivity when all required permissions pass.", true}
     };
 }
 

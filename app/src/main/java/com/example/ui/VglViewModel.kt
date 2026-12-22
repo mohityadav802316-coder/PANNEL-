@@ -5,17 +5,20 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppRoute
 import com.example.data.DashboardTab
+import com.example.data.DemoFeatureOption
 import com.example.data.DemoUserSession
 import com.example.data.EngineConfig
 import com.example.data.EngineFeature
 import com.example.data.EngineLogEntry
 import com.example.data.EngineStatus
+import com.example.data.GameOption
 import com.example.data.LocalPreferencesStore
 import com.example.data.LogLevel
 import com.example.data.PermissionChecker
 import com.example.data.PermissionItem
 import com.example.data.SystemSubSection
 import com.example.engine.NativeEngineBridge
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +50,12 @@ data class VglUiState(
     val contactEmail: String = LocalPreferencesStore.DEFAULT_EMAIL_PLACEHOLDER,
     val logFilter: LogLevel? = null,
     val statusBannerMessage: String? = null,
+    val selectedGame: GameOption? = null,
+    val selectedFeature: DemoFeatureOption? = null,
+    val isFlowCompleted: Boolean = false,
+    val simLoadingProgress: Float = 0f,
+    val simLoadingStepIndex: Int = 0,
+    val simLoadingStatus: String = "",
 )
 
 class VglViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,6 +63,8 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LocalPreferencesStore(application)
     private val _uiState = MutableStateFlow(VglUiState())
     val uiState: StateFlow<VglUiState> = _uiState.asStateFlow()
+
+    private var simLoadingJob: Job? = null
 
     private val _launchContactEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val launchContactEvent: SharedFlow<String> = _launchContactEvent.asSharedFlow()
@@ -75,6 +86,10 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
                     loginMobile = savedSession.mobile,
                     config = savedConfig,
                     contactEmail = savedEmail,
+                    selectedGame = null,
+                    selectedFeature = null,
+                    isFlowCompleted = false,
+                    isMainToggleOn = false,
                     splashProgress = 0.25f,
                     splashStatus = "LOADING CORE MODULES...",
                 )
@@ -83,7 +98,7 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
 
             NativeEngineBridge.initialize()
             NativeEngineBridge.applyConfig(savedConfig)
-            NativeEngineBridge.appendLog(LogLevel.INFO, "BOOT", "Local preferences synchronized offline.")
+            NativeEngineBridge.appendLog(LogLevel.INFO, "BOOT", "Local preferences synchronized (100% TRUSTED).")
 
             _uiState.update {
                 it.copy(
@@ -98,15 +113,18 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     splashProgress = 1f,
-                    splashStatus = "DEMO SHELL READY",
+                    splashStatus = "100% TRUSTED SHELL READY",
                 )
             }
             delay(260)
 
             _uiState.update {
                 it.copy(
-                    route = if (savedSession.isLoggedIn) AppRoute.MAIN else AppRoute.LOGIN,
-                    activeTab = DashboardTab.PANEL,
+                    route = if (savedSession.isLoggedIn) AppRoute.GAME_SELECTION else AppRoute.LOGIN,
+                    activeTab = if (savedSession.isLoggedIn) DashboardTab.PERMISSIONS else DashboardTab.PANEL,
+                    selectedGame = null,
+                    selectedFeature = null,
+                    isFlowCompleted = false,
                     isMainToggleOn = false,
                 )
             }
@@ -138,25 +156,31 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val session = store.saveSession(name, mobileDigits)
-        NativeEngineBridge.appendLog(LogLevel.INFO, "AUTH", "Local demo session saved for operator '$name' (offline).")
+        NativeEngineBridge.appendLog(LogLevel.INFO, "AUTH", "Local 100% TRUSTED session saved for operator '$name'.")
+        val items = PermissionChecker.inspectAll(getApplication())
+        val missing = PermissionChecker.getMissingRequired(items)
         refreshPermissions(logAudit = false)
         refreshEngineData()
         _uiState.update {
             it.copy(
                 session = session,
                 loginError = null,
-                route = AppRoute.MAIN,
-                activeTab = DashboardTab.PANEL,
+                route = if (missing.isEmpty()) AppRoute.GAME_SELECTION else AppRoute.MAIN,
+                activeTab = DashboardTab.PERMISSIONS,
                 systemSubSection = SystemSubSection.HOME,
+                selectedGame = null,
+                selectedFeature = null,
+                isFlowCompleted = false,
                 isMainToggleOn = false,
-                statusBannerMessage = "Local demo login active — offline session saved.",
+                statusBannerMessage = "Local 100% TRUSTED login active — session saved.",
             )
         }
     }
 
     fun logoutLocalDemo() {
+        simLoadingJob?.cancel()
         store.clearSession()
-        NativeEngineBridge.appendLog(LogLevel.INFO, "AUTH", "Local demo session cleared.")
+        NativeEngineBridge.appendLog(LogLevel.INFO, "AUTH", "Local 100% TRUSTED session cleared.")
         refreshEngineData()
         _uiState.update {
             it.copy(
@@ -164,6 +188,9 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
                 loginName = "",
                 loginMobile = "",
                 loginError = null,
+                selectedGame = null,
+                selectedFeature = null,
+                isFlowCompleted = false,
                 isMainToggleOn = false,
                 route = AppRoute.LOGIN,
                 activeTab = DashboardTab.PANEL,
@@ -174,6 +201,17 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTab(tab: DashboardTab) {
+        val current = _uiState.value
+        if (tab == DashboardTab.PANEL && (!current.isFlowCompleted || current.selectedGame == null || current.selectedFeature == null)) {
+            simLoadingJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    route = if (current.selectedGame == null) AppRoute.GAME_SELECTION else AppRoute.FEATURE_SELECTION,
+                    isMainToggleOn = false,
+                )
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 activeTab = tab,
@@ -226,7 +264,12 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onMainTogglePressed() {
-        val currentlyOn = _uiState.value.isMainToggleOn
+        val current = _uiState.value
+        if (!current.isFlowCompleted || current.selectedGame == null || current.selectedFeature == null) {
+            openGameSelection()
+            return
+        }
+        val currentlyOn = current.isMainToggleOn
         if (currentlyOn) {
             resetToggleOff()
             return
@@ -335,7 +378,142 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
         refreshEngineData()
     }
 
+    // --- Strict Offline Demo Flow: Simulator Selection -> Feature Selection -> 4s Loading -> Main ON/OFF Toggle ---
+
+    fun openGameSelection() {
+        simLoadingJob?.cancel()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.GAME_SELECTION,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+            )
+        }
+    }
+
+    fun selectGame(game: GameOption) {
+        store.saveSelectedGame(game)
+        _uiState.update {
+            it.copy(
+                selectedGame = game,
+                isFlowCompleted = false,
+            )
+        }
+    }
+
+    fun proceedFromGameSelection() {
+        val game = _uiState.value.selectedGame ?: return
+        simLoadingJob?.cancel()
+        NativeEngineBridge.appendLog(LogLevel.INFO, "FLOW", "Selected simulator profile: ${game.displayName} (offline demo).")
+        refreshEngineData()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.FEATURE_SELECTION,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+            )
+        }
+    }
+
+    fun selectFeature(feature: DemoFeatureOption) {
+        store.saveSelectedFeature(feature)
+        _uiState.update {
+            it.copy(
+                selectedFeature = feature,
+                isFlowCompleted = false,
+            )
+        }
+    }
+
+    fun proceedFromFeatureSelection() {
+        val game = _uiState.value.selectedGame ?: return
+        val feature = _uiState.value.selectedFeature ?: return
+        simLoadingJob?.cancel()
+        val steps = listOf(
+            "Loading ${game.displayName} Profile...",
+            "Loading ${feature.title} Module...",
+            "Preparing Demo Panel Interface...",
+            "Finalizing Offline Configuration...",
+        )
+        NativeEngineBridge.appendLog(LogLevel.INFO, "FLOW", "Selected offline demo feature: ${feature.title} for ${game.displayName}.")
+        refreshEngineData()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.LOADING_FEATURE,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+                simLoadingProgress = 0f,
+                simLoadingStepIndex = 0,
+                simLoadingStatus = steps.first(),
+            )
+        }
+        simLoadingJob = viewModelScope.launch {
+            runSimulatedLoading(steps = steps, totalDurationMs = 4000L)
+            _uiState.update {
+                it.copy(
+                    route = AppRoute.MAIN,
+                    activeTab = DashboardTab.PANEL,
+                    isFlowCompleted = true,
+                    isMainToggleOn = false,
+                    simLoadingProgress = 1f,
+                )
+            }
+        }
+    }
+
+    fun backToGameSelection() {
+        simLoadingJob?.cancel()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.GAME_SELECTION,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+            )
+        }
+    }
+
+    fun backToFeatureSelection() {
+        simLoadingJob?.cancel()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.FEATURE_SELECTION,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+            )
+        }
+    }
+
+    fun backToPermissionsFromFlow() {
+        simLoadingJob?.cancel()
+        _uiState.update {
+            it.copy(
+                route = AppRoute.MAIN,
+                activeTab = DashboardTab.PERMISSIONS,
+                isFlowCompleted = false,
+                isMainToggleOn = false,
+            )
+        }
+    }
+
+    private suspend fun runSimulatedLoading(steps: List<String>, totalDurationMs: Long) {
+        val ticks = 40
+        val tickDelay = totalDurationMs / ticks
+        for (i in 1..ticks) {
+            val progress = i.toFloat() / ticks.toFloat()
+            val stepIdx = ((progress * steps.size).toInt()).coerceIn(0, steps.lastIndex)
+            _uiState.update {
+                it.copy(
+                    simLoadingProgress = progress,
+                    simLoadingStepIndex = stepIdx,
+                    simLoadingStatus = steps[stepIdx],
+                )
+            }
+            delay(tickDelay)
+        }
+    }
+
     fun resetAllLocalData() {
+        simLoadingJob?.cancel()
         store.clearAllLocalData()
         NativeEngineBridge.resetConfig()
         NativeEngineBridge.clearLogs()
@@ -348,6 +526,9 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
                 loginMobile = "",
                 config = defaults,
                 contactEmail = LocalPreferencesStore.DEFAULT_EMAIL_PLACEHOLDER,
+                selectedGame = null,
+                selectedFeature = null,
+                isFlowCompleted = false,
                 isMainToggleOn = false,
                 route = AppRoute.LOGIN,
                 activeTab = DashboardTab.PANEL,
@@ -364,12 +545,32 @@ class VglViewModel(application: Application) : AndroidViewModel(application) {
                 dismissMissingPermissionsDialog()
                 true
             }
+            state.route == AppRoute.LOADING_FEATURE -> {
+                backToFeatureSelection()
+                true
+            }
+            state.route == AppRoute.FEATURE_SELECTION -> {
+                backToGameSelection()
+                true
+            }
+            state.route == AppRoute.LOADING_GAME -> {
+                backToGameSelection()
+                true
+            }
+            state.route == AppRoute.GAME_SELECTION -> {
+                backToPermissionsFromFlow()
+                true
+            }
             state.route == AppRoute.MAIN && state.activeTab == DashboardTab.SYSTEM && state.systemSubSection != SystemSubSection.HOME -> {
                 _uiState.update { it.copy(systemSubSection = SystemSubSection.HOME) }
                 true
             }
             state.route == AppRoute.MAIN && state.activeTab != DashboardTab.PANEL -> {
-                _uiState.update { it.copy(activeTab = DashboardTab.PANEL) }
+                if (state.isFlowCompleted && state.selectedGame != null && state.selectedFeature != null) {
+                    _uiState.update { it.copy(activeTab = DashboardTab.PANEL) }
+                } else {
+                    openGameSelection()
+                }
                 true
             }
             else -> false

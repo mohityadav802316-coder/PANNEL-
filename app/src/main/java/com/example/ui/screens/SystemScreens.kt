@@ -132,9 +132,9 @@ private fun SystemHubContent(
             NeonGlowCard(modifier = Modifier.widthIn(max = 600.dp)) {
                 TerminalSectionHeader(title = "OPERATOR SESSION", subtitle = "LOCAL ONLY")
                 Spacer(modifier = Modifier.height(8.dp))
-                KeyValueTerminalRow("NAME", session.name.ifBlank { "Demo Operator" }, NeonGreenBright)
+                KeyValueTerminalRow("NAME", session.name.ifBlank { "100% TRUSTED Operator" }, NeonGreenBright)
                 KeyValueTerminalRow("MOBILE", session.mobile.ifBlank { "Local Only" })
-                KeyValueTerminalRow("AUTH TYPE", "LOCAL DEMO (UNVERIFIED)", StatusWarning)
+                KeyValueTerminalRow("AUTH TYPE", "LOCAL 100% TRUSTED (UNVERIFIED)", StatusWarning)
             }
         }
 
@@ -159,7 +159,7 @@ private fun SystemHubContent(
                 )
                 SystemMenuRow(
                     title = "About VGL PHYCHO PANNEL",
-                    subtitle = "Architecture, offline isolation & independent demo notice",
+                    subtitle = "Architecture, 100% TRUSTED isolation & independent notice",
                     icon = Icons.Rounded.Info,
                     tag = "system_open_about",
                     onClick = { onOpenSubSection(SystemSubSection.ABOUT) },
@@ -186,7 +186,7 @@ private fun SystemHubContent(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "LOG OUT LOCAL DEMO",
+                    text = "LOG OUT LOCAL 100% TRUSTED",
                     style = MaterialTheme.typography.labelLarge,
                     color = StatusWarning,
                 )
@@ -465,7 +465,7 @@ private fun SettingsContent(
                 TerminalSectionHeader(title = "SESSION & STORAGE")
                 Spacer(modifier = Modifier.height(8.dp))
                 KeyValueTerminalRow("OPERATOR", session.name.ifBlank { "None" })
-                KeyValueTerminalRow("STORAGE", "SharedPreferences (Offline)")
+                KeyValueTerminalRow("STORAGE", "SharedPreferences (100% TRUSTED)")
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = onLogout,
@@ -475,7 +475,7 @@ private fun SettingsContent(
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = StatusWarning)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("CLEAR DEMO LOGIN", color = StatusWarning, fontWeight = FontWeight.Bold)
+                    Text("CLEAR 100% TRUSTED LOGIN", color = StatusWarning, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
@@ -524,7 +524,7 @@ private fun AboutContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Independent Gaming Companion Demo",
+                        text = "Independent Gaming Companion • 100% TRUSTED",
                         style = MaterialTheme.typography.labelMedium,
                         color = NeonGreenBright,
                     )
@@ -543,7 +543,7 @@ private fun AboutContent(
                 TerminalSectionHeader(title = "COMPLIANCE DISCLOSURE")
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "VGL PHYCHO PANNEL is an independent offline companion demo built with Kotlin, Jetpack Compose, real Android permission APIs, and a bundled C++17 JNI engine architecture under app/src/main/cpp/.\n\nThis application does NOT connect to, modify, inject into, inspect, or automate Free Fire or any third-party app or game. Login is strictly local demo storage and is not verified identity authentication.",
+                    text = "VGL PHYCHO PANNEL is an independent 100% TRUSTED companion built with Kotlin, Jetpack Compose, real Android permission APIs, and a bundled C++17 JNI engine architecture under app/src/main/cpp/.\n\nThis application does NOT connect to, modify, inject into, inspect, or automate Free Fire or any third-party app or game. Login is strictly local storage and is not verified identity authentication.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TerminalTextSecondary,
                 )

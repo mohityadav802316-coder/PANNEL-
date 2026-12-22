@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.WifiOff
@@ -32,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -53,8 +50,6 @@ import com.example.ui.theme.NeonGreenBright
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.StatusMissing
-import com.example.ui.theme.StatusWarning
-import com.example.ui.theme.StatusWarningContainer
 import com.example.ui.theme.TerminalBorder
 import com.example.ui.theme.TerminalTextMuted
 import com.example.ui.theme.TerminalTextPrimary
@@ -107,7 +102,7 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "100% OFFLINE LOCAL ACCESS",
+                        text = "100% TRUSTED LOCAL ACCESS",
                         style = MaterialTheme.typography.labelSmall,
                         color = TerminalTextSecondary,
                     )
@@ -115,35 +110,8 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = StatusWarningContainer.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.7f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        modifier = Modifier.padding(14.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = "Local demo login notice",
-                            tint = StatusWarning,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "LOCAL DEMO LOGIN — NOT VERIFIED IDENTITY AUTHENTICATION. Your inputs are saved only in local device storage with zero cloud or Firebase backend.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TerminalTextPrimary,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
                 NeonGlowCard(highlighted = true) {
-                    TerminalSectionHeader(title = "LOCAL DEMO LOGIN", subtitle = "DEVICE ONLY")
+                    TerminalSectionHeader(title = "LOCAL 100% TRUSTED LOGIN", subtitle = "DEVICE ONLY")
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Text(
@@ -194,7 +162,7 @@ fun LoginScreen(
                         value = mobile,
                         onValueChange = onMobileChange,
                         placeholder = {
-                            Text("10-digit demo number", color = TerminalTextMuted)
+                            Text("10-digit 100% TRUSTED number", color = TerminalTextMuted)
                         },
                         leadingIcon = {
                             Icon(
@@ -265,7 +233,7 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "Independent gaming companion demo • Zero external game modification",
+                    text = "Independent gaming companion • 100% TRUSTED • Zero external game modification",
                     style = MaterialTheme.typography.labelSmall,
                     color = TerminalTextMuted,
                     textAlign = TextAlign.Center,

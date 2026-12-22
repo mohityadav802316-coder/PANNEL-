@@ -93,7 +93,7 @@ fun SplashScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            StatusPill(text = "OFFLINE COMPANION DEMO", color = NeonGreen)
+            StatusPill(text = "100% TRUSTED", color = NeonGreen)
 
             Spacer(modifier = Modifier.height(44.dp))
 

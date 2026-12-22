@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -62,6 +63,7 @@ fun PermissionCenterScreen(
     permissions: List<PermissionItem>,
     missingCount: Int,
     onRefresh: () -> Unit,
+    onProceedToGameSelection: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -152,6 +154,59 @@ fun PermissionCenterScreen(
                     }
                 },
             )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            NeonGlowCard(
+                highlighted = true,
+                glowAccent = NeonGreen,
+                modifier = Modifier.widthIn(max = 600.dp),
+            ) {
+                Text(
+                    text = "GAMING SIMULATION SETUP",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NeonGreen,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (missingCount == 0) {
+                        "Permissions verified. Continue to select your Game and UI simulation feature."
+                    } else {
+                        "You can continue to preview Game & Feature Selection now. Grant missing permissions anytime to unlock the Main ON/OFF toggle."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TerminalTextSecondary,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onProceedToGameSelection,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonGreen,
+                        contentColor = VoidBlack,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("permissions_next_game_button"),
+                ) {
+                    Text(
+                        text = "NEXT: SELECT GAME",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = VoidBlack,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }
